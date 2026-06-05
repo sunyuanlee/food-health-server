@@ -3,22 +3,25 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
   id           Int      @id @default(autoincrement())
   phone        String   @unique
-  passwordHash String?  // 号码认证用户无密码，可为空
+  passwordHash String?
   nickname     String
   avatarUrl    String?
   bio          String?
   city         String?
+  healthGoals  String[] @default([])   // HealthGoalType 枚举值列表
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  refreshTokens RefreshToken[]
+  refreshTokens   RefreshToken[]
+  analysisRecords FoodAnalysis[]
 }
 
 model RefreshToken {
@@ -28,4 +31,24 @@ model RefreshToken {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+}
+
+model FoodAnalysis {
+  id             String   @id @default(uuid())
+  userId         Int
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productName    String
+  brand          String?
+  spec           String?        // 规格，如 250mL
+  imageUrl       String?        // OSS 图片地址
+  rawText        String?        // OCR 识别的原始配料表文字
+  score          Int            // 0-100
+  scoreLevel     String         // recommended / caution / avoid
+  tags           String[]       // 如：["含代糖", "钠偏高"]
+  additiveCount  Int            @default(0)
+  ingredients    Json           // IngredientModel[]
+  goalFits       Json           // GoalFitResult[]
+  analyzedAt     DateTime       @default(now())
+
+  @@index([userId, analyzedAt(sort: Desc)])
 }
